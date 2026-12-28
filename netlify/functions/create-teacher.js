@@ -8,11 +8,11 @@
 // Required Netlify environment variables:
 //   SUPABASE_URL              (same as your project URL)
 //   SUPABASE_SERVICE_ROLE_KEY (Supabase → Project Settings → API → service_role)
-//   ADMIN_CREATE_SECRET       (a secret word; the caller must send the same one)
+//   ADMIN_CREATE_SECRET       (a secret word; the caller must send the same one. Without it, nothing is created)
 //
 // The admin's browser sends the secret so random visitors can't call this.
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
   }
@@ -21,6 +21,10 @@ exports.handler = async (event) => {
   const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const CREATE_SECRET = process.env.ADMIN_CREATE_SECRET;
 
+  // The secret word is always needed.
+  if (!CREATE_SECRET) {
+    return { statusCode: 503, body: JSON.stringify({ error: "Creating staff logins is switched off. Set ADMIN_CREATE_SECRET in Netlify to turn it on." }) };
+  }
   if (!SUPABASE_URL || !SERVICE_KEY) {
     return { statusCode: 500, body: JSON.stringify({ error: "Server not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Netlify." }) };
   }
@@ -31,8 +35,8 @@ exports.handler = async (event) => {
 
   const { email, password, full_name, role, secret } = body;
 
-  // Gate: require the shared secret if one is configured.
-  if (CREATE_SECRET && secret !== CREATE_SECRET) {
+  // The caller must send the same word.
+  if (secret !== CREATE_SECRET) {
     return { statusCode: 401, body: JSON.stringify({ error: "Not authorised." }) };
   }
   if (!email || !password || !["teacher", "admin"].includes(role)) {
@@ -58,6 +62,15 @@ exports.handler = async (event) => {
     const data = await res.json();
     if (!res.ok) {
       return { statusCode: res.status, body: JSON.stringify({ error: data.msg || data.message || "Could not create account." }) };
+    }
+    // The database gives every new account the parent role; the staff role is set here, with the server's own key.
+    const set = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(data.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, Prefer: "return=minimal" },
+      body: JSON.stringify({ role }),
+    });
+    if (!set.ok) {
+      return { statusCode: 502, body: JSON.stringify({ error: "The login was created, but not as staff. Set its role in the profiles table." }) };
     }
     return { statusCode: 200, body: JSON.stringify({ ok: true, id: data.id, email: data.email }) };
   } catch (e) {

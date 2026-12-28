@@ -4,7 +4,7 @@
   functions = "netlify/functions"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 # SPA fallback — every route serves index.html so client-side routing works.
 # Netlify automatically serves /.netlify/functions/* before this rule, so
@@ -13,3 +13,12 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Every page: https only, no other site may frame it, files are what they say they are.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
