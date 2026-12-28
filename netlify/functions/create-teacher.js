@@ -12,7 +12,7 @@
 //
 // The admin's browser sends the secret so random visitors can't call this.
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method not allowed" }) };
   }

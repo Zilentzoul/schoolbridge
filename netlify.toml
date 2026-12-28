@@ -4,7 +4,7 @@
   functions = "netlify/functions"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 # SPA fallback — every route serves index.html so client-side routing works.
 # Netlify automatically serves /.netlify/functions/* before this rule, so
